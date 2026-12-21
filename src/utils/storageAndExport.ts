@@ -1,0 +1,243 @@
+import {
+  LabId,
+  Language,
+  MeasurementRecord,
+  SavedLabReport,
+} from '../types/lab';
+
+const STORAGE_KEYS = {
+  LANG: 'voltlab3d_lang',
+  MEASUREMENTS: 'voltlab3d_measurements',
+  REPORTS: 'voltlab3d_reports',
+  QUIZ_SCORES: 'voltlab3d_quiz_scores',
+  COMPLETED_STEPS: 'voltlab3d_completed_steps',
+};
+
+export function loadLanguage(): Language {
+  try {
+    const val = localStorage.getItem(STORAGE_KEYS.LANG);
+    return val === 'en' ? 'en' : 'uz';
+  } catch {
+    return 'uz';
+  }
+}
+
+export function saveLanguage(lang: Language): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.LANG, lang);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadMeasurements(): MeasurementRecord[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.MEASUREMENTS);
+    return raw ? (JSON.parse(raw) as MeasurementRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveMeasurements(items: MeasurementRecord[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.MEASUREMENTS, JSON.stringify(items));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadReports(): SavedLabReport[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.REPORTS);
+    return raw ? (JSON.parse(raw) as SavedLabReport[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveReports(items: SavedLabReport[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(items));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadQuizScores(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.QUIZ_SCORES);
+    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveQuizScores(scores: Record<string, number>): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.QUIZ_SCORES, JSON.stringify(scores));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadCompletedSteps(): Record<LabId, number[]> {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.COMPLETED_STEPS);
+    if (raw) return JSON.parse(raw) as Record<LabId, number[]>;
+  } catch {
+    // ignore
+  }
+  return {
+    diodes: [],
+    transistors: [],
+    rectifiers: [],
+    triac: [],
+    oscillators: [],
+  };
+}
+
+export function saveCompletedSteps(steps: Record<LabId, number[]>): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.COMPLETED_STEPS, JSON.stringify(steps));
+  } catch {
+    // ignore
+  }
+}
+
+function escapeCsvCell(v: string | number): string {
+  const s = String(v ?? '');
+  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+export function downloadCsv(records: MeasurementRecord[], filename = 'voltlab3d_measurements.csv'): void {
+  const headers = [
+    'Timestamp',
+    'Lab',
+    'Variant',
+    'Parameters',
+    'Metric',
+    'Theoretical',
+    'Simulated',
+    'Instrument',
+    'Unit',
+    'Error (%)',
+    'Note',
+  ];
+  const rows = records.map((r) =>
+    [
+      r.timestamp,
+      r.labId,
+      r.variant,
+      r.parameterSummary,
+      r.theoreticalLabel,
+      r.theoreticalValue,
+      r.simulatedValue,
+      r.instrumentValue,
+      r.unit,
+      r.errorPercent.toFixed(2),
+      r.note,
+    ]
+      .map(escapeCsvCell)
+      .join(',')
+  );
+  const csv = [headers.join(','), ...rows].join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function downloadHtmlReport(report: SavedLabReport, lang: Language, labTitle: string): void {
+  const rows = report.measurements
+    .map(
+      (m, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td>${escapeHtml(m.theoreticalLabel)}</td>
+        <td>${escapeHtml(m.parameterSummary)}</td>
+        <td style="text-align:right;font-family:monospace">${m.theoreticalValue.toFixed(3)} ${escapeHtml(m.unit)}</td>
+        <td style="text-align:right;font-family:monospace">${m.simulatedValue.toFixed(3)} ${escapeHtml(m.unit)}</td>
+        <td style="text-align:right;font-family:monospace">${m.errorPercent.toFixed(2)}%</td>
+        <td>${escapeHtml(m.note)}</td>
+      </tr>`
+    )
+    .join('');
+
+  const html = `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8" />
+<title>VoltLab 3D — ${escapeHtml(labTitle)}</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; color:#0f172a; max-width:900px; margin:40px auto; padding:0 24px; line-height:1.55; }
+  h1 { font-size:24px; margin-bottom:4px; }
+  .meta { color:#475569; font-size:13px; border-bottom:1px solid #cbd5e1; padding-bottom:14px; margin-bottom:24px; }
+  h2 { font-size:16px; margin-top:24px; border-bottom:1px solid #e2e8f0; padding-bottom:6px; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
+  th, td { border:1px solid #cbd5e1; padding:8px 10px; text-align:left; }
+  th { background:#f1f5f9; font-weight:600; }
+  .box { background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:6px; white-space:pre-wrap; }
+  .print-btn { margin-bottom:20px; padding:8px 16px; background:#0284c7; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:600; }
+  @media print { .print-btn { display:none; } }
+</style>
+</head>
+<body>
+  <button class="print-btn" onclick="window.print()">${lang === 'uz' ? 'Chop etish / PDF saqlash' : 'Print / Save as PDF'}</button>
+  <h1>VoltLab 3D — ${escapeHtml(labTitle)}</h1>
+  <div class="meta">
+    ${lang === 'uz' ? 'Talaba' : 'Student'}: <strong>${escapeHtml(report.studentName || '—')}</strong> &middot;
+    ${lang === 'uz' ? 'Guruh' : 'Group'}: <strong>${escapeHtml(report.groupName || '—')}</strong> &middot;
+    ${lang === 'uz' ? 'Sana' : 'Date'}: ${escapeHtml(new Date(report.createdAt).toLocaleString())}
+  </div>
+  <h2>${lang === 'uz' ? '1. O‘lchov natijalari jadvali' : '1. Measurement Data Table'}</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>${lang === 'uz' ? 'Kattalik' : 'Metric'}</th>
+        <th>${lang === 'uz' ? 'Parametrlar' : 'Parameters'}</th>
+        <th>${lang === 'uz' ? 'Nazariy' : 'Theoretical'}</th>
+        <th>${lang === 'uz' ? 'Simulyatsiya' : 'Simulated'}</th>
+        <th>${lang === 'uz' ? 'Xatolik' : 'Error'}</th>
+        <th>${lang === 'uz' ? 'Izoh' : 'Note'}</th>
+      </tr>
+    </thead>
+    <tbody>${rows || `<tr><td colspan="7">${lang === 'uz' ? 'O‘lchovlar kiritilmagan.' : 'No measurements recorded.'}</td></tr>`}</tbody>
+  </table>
+  <h2>${lang === 'uz' ? '2. Kuzatuvlar' : '2. Observations'}</h2>
+  <div class="box">${escapeHtml(report.observations || '—')}</div>
+  <h2>${lang === 'uz' ? '3. Xulosa' : '3. Conclusion'}</h2>
+  <div class="box">${escapeHtml(report.conclusions || '—')}</div>
+  <p style="font-size:12px;color:#64748b;margin-top:32px;">
+    ${lang === 'uz'
+      ? 'Eslatma: Barcha tajribalar izolyatsiyalangan past kuchlanish rejimida modellashtirilgan. Natijalar o‘quv simulyatsiyasi va analitik modellarga asoslangan.'
+      : 'Note: All experiments are modeled under isolated low-voltage conditions. Results reflect educational simulation and analytical device models.'}
+  </p>
+</body>
+</html>`;
+
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `VoltLab3D_${report.labId}_${new Date(report.createdAt).toISOString().slice(0, 10)}.html`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
