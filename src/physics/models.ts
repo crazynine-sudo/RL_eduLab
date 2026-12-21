@@ -172,13 +172,13 @@ interface DiodeParams {
 function getDiodeSpec(variant: LabParameters['diodeVariant'], zenerVz: number): DiodeParams {
   switch (variant) {
     case 'schottky':
-      return { Is: 1e-6, n: 1.05, Rs: 0.4, VfNom: 0.32, maxCurrentA: 1.0, color: '#0284c7' };
+      return { Is: 1.5e-7, n: 1.05, Rs: 0.4, VfNom: 0.32, maxCurrentA: 1.0, color: '#0284c7' };
     case 'zener':
-      return { Is: 1e-12, n: 1.6, Rs: 1.2, VfNom: 0.72, Vz: clamp(zenerVz, 3.0, 12.0), maxCurrentA: 0.2, color: '#d97706' };
+      return { Is: 4e-10, n: 1.6, Rs: 1.2, VfNom: 0.72, Vz: clamp(zenerVz, 3.0, 12.0), maxCurrentA: 0.2, color: '#d97706' };
     case 'led':
       return { Is: 1e-20, n: 1.9, Rs: 5.0, VfNom: 2.0, maxCurrentA: 0.03, color: '#dc2626' };
     case 'photodiode':
-      return { Is: 2e-11, n: 1.3, Rs: 2.0, VfNom: 0.62, maxCurrentA: 0.05, color: '#059669' };
+      return { Is: 1.5e-10, n: 1.3, Rs: 2.0, VfNom: 0.62, maxCurrentA: 0.05, color: '#059669' };
     case 'rectifier':
     default:
       return { Is: 2.5e-9, n: 1.8, Rs: 0.6, VfNom: 0.7, maxCurrentA: 1.0, color: '#0284c7' };
@@ -189,7 +189,8 @@ function diodeCurrent(vd: number, spec: DiodeParams, tempC: number, lightLux: nu
   const Vt = thermalVoltage(tempC);
   // Temperature scaling of Is (doubles roughly every 8–10 C for Si)
   const IsT = spec.Is * Math.pow(2, (tempC - 25) / 10);
-  const expArg = clamp(vd / (spec.n * Vt), -40, 34);
+  // Upper clamp must stay high enough for low-Is devices (LED Is=1e-20 needs arg ~40 at 2 V).
+  const expArg = clamp(vd / (spec.n * Vt), -40, 80);
   let i = IsT * (Math.exp(expArg) - 1);
 
   // Zener reverse breakdown knee
@@ -1213,7 +1214,7 @@ function simulateOscillators(params: LabParameters): SimulationMetrics {
       VDC: { value: s1.avg, unit: 'V', status: 'ok' },
       VAC: { value: s1.rms, unit: 'V', status: 'ok' },
       IDC: { value: 4.2 + Vcc * 0.4, unit: 'mA', status: 'ok', note: { uz: 'Ta’minot toki (taxminiy)', en: 'Supply current (est.)' } },
-      IAC: { value: 1.5, unit: 'mA', status: 'ok' },
+      IAC: { value: null, unit: 'mA', status: 'na', note: { uz: 'Bu modelda AC tok hisoblanmaydi', en: 'AC current is not modeled for oscillators' } },
       OHM: { value: R, unit: 'Ω', status: 'ok' },
       DIODE: { value: null, unit: 'V', status: 'na' },
     },
