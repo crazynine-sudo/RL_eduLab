@@ -32,6 +32,7 @@ import { TheoryLibraryPage } from './components/TheoryLibraryPage';
 import { ToolsPage } from './components/ToolsPage';
 import { ReportsTasksPage } from './components/ReportsTasksPage';
 import { AboutPage } from './components/AboutPage';
+import { Logo } from './components/Logo';
 
 export function App() {
   const [lang, setLang] = useState<Language>(() => loadLanguage());
@@ -69,46 +70,57 @@ export function App() {
   };
 
   const handleParamsChange = (patch: Partial<LabParameters>) => {
-    setParams((prev) => {
-      const next = { ...prev, ...patch };
-      // Refresh primary DUT part type/value label inside current lab without losing user-placed parts
-      setComponentsByLab((cb) => {
-        const list = cb[activeLabId].map((part) => {
-          if (activeLabId === 'diodes' && part.id === 'D1') {
-            return {
-              ...part,
-              type: (next.diodeVariant === 'rectifier' ? 'diode' : next.diodeVariant) as ComponentPart3D['type'],
-              valueLabel: next.diodeVariant === 'zener' ? `Zener ${next.diodeZenerVz}V` : next.diodeVariant.toUpperCase(),
-              rotationY: next.diodeReversed ? Math.PI : 0,
-            };
-          }
-          if (activeLabId === 'diodes' && part.id === 'R1') {
-            return { ...part, valueLabel: `${next.diodeResistance} Ω` };
-          }
-          if (activeLabId === 'transistors' && part.id === 'Q1') {
-            return {
-              ...part,
-              type: (next.transistorVariant === 'pnp' ? 'bjt-pnp' : next.transistorVariant === 'jfet' ? 'jfet' : next.transistorVariant === 'mosfet' ? 'mosfet' : 'bjt-npn') as ComponentPart3D['type'],
-              valueLabel: next.transistorVariant.toUpperCase(),
-            };
-          }
-          if (activeLabId === 'rectifiers' && part.id === 'C1') {
-            return { ...part, valueLabel: `${next.rectFilterCapUf} µF` };
-          }
-          if (activeLabId === 'rectifiers' && part.id === 'RL') {
-            return { ...part, valueLabel: `${next.rectLoadR} Ω` };
-          }
-          if (activeLabId === 'triac' && part.id === 'RL') {
-            return { ...part, valueLabel: `${next.triacLoadR} Ω` };
-          }
-          if (activeLabId === 'oscillators' && part.id === 'C1') {
-            return { ...part, valueLabel: `${next.oscCnf} nF` };
-          }
-          return part;
-        });
-        return { ...cb, [activeLabId]: list };
+    // Computed outside of the state updater: updaters must stay pure (React StrictMode runs them twice).
+    const next: LabParameters = { ...params, ...patch };
+
+    // Keep slider-bound values inside the valid range of the newly selected variant.
+    if (patch.transistorVariant && patch.transistorVariant !== params.transistorVariant) {
+      if (patch.transistorVariant === 'jfet' && next.fetVgs > 0) next.fetVgs = -1.0;
+      if (patch.transistorVariant === 'mosfet' && next.fetVgs < 0) next.fetVgs = DEFAULT_PARAMETERS.fetVgs;
+    }
+    if (patch.oscillatorVariant && patch.oscillatorVariant !== params.oscillatorVariant) {
+      if (patch.oscillatorVariant === 'rc-phase' && next.oscGain < 29) next.oscGain = 32;
+      if (patch.oscillatorVariant !== 'rc-phase' && next.oscGain > 8) next.oscGain = DEFAULT_PARAMETERS.oscGain;
+    }
+
+    setParams(next);
+
+    // Refresh primary DUT part type/value label inside current lab without losing user-placed parts
+    setComponentsByLab((cb) => {
+      const list = cb[activeLabId].map((part) => {
+        if (activeLabId === 'diodes' && part.id === 'D1') {
+          return {
+            ...part,
+            type: (next.diodeVariant === 'rectifier' ? 'diode' : next.diodeVariant) as ComponentPart3D['type'],
+            valueLabel: next.diodeVariant === 'zener' ? `Zener ${next.diodeZenerVz}V` : next.diodeVariant.toUpperCase(),
+            rotationY: next.diodeReversed ? Math.PI : 0,
+          };
+        }
+        if (activeLabId === 'diodes' && part.id === 'R1') {
+          return { ...part, valueLabel: `${next.diodeResistance} Ω` };
+        }
+        if (activeLabId === 'transistors' && part.id === 'Q1') {
+          return {
+            ...part,
+            type: (next.transistorVariant === 'pnp' ? 'bjt-pnp' : next.transistorVariant === 'jfet' ? 'jfet' : next.transistorVariant === 'mosfet' ? 'mosfet' : 'bjt-npn') as ComponentPart3D['type'],
+            valueLabel: next.transistorVariant.toUpperCase(),
+          };
+        }
+        if (activeLabId === 'rectifiers' && part.id === 'C1') {
+          return { ...part, valueLabel: `${next.rectFilterCapUf} µF` };
+        }
+        if (activeLabId === 'rectifiers' && part.id === 'RL') {
+          return { ...part, valueLabel: `${next.rectLoadR} Ω` };
+        }
+        if (activeLabId === 'triac' && part.id === 'RL') {
+          return { ...part, valueLabel: `${next.triacLoadR} Ω` };
+        }
+        if (activeLabId === 'oscillators' && part.id === 'C1') {
+          return { ...part, valueLabel: `${next.oscCnf} nF` };
+        }
+        return part;
       });
-      return next;
+      return { ...cb, [activeLabId]: list };
     });
   };
 
@@ -180,7 +192,7 @@ export function App() {
   const handleAddWire = (fromCompId: string, fromTerminal: string, toCompId: string, toTerminal: string) => {
     const colors = ['#0284c7', '#dc2626', '#059669', '#d97706', '#7c3aed'];
     const wire: WireConnection = {
-      id: `w_${Date.now()}`,
+      id: `w_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       fromCompId,
       fromTerminal,
       toCompId,
@@ -217,7 +229,7 @@ export function App() {
         : `${params.oscillatorVariant}, R=${params.oscR}Ω, C=${params.oscCnf}nF`;
 
     const rec: MeasurementRecord = {
-      id: `m_${Date.now()}`,
+      id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       timestamp: new Date().toISOString(),
       labId: activeLabId,
       variant:
@@ -301,9 +313,10 @@ export function App() {
           {/* Zone 1: Brand wordmark */}
           <button
             onClick={() => setPage('home')}
-            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+            className="whitespace-nowrap shrink-0"
+            aria-label={t.brand}
           >
-            {t.brand}
+            <Logo />
           </button>
 
           {/* Zone 2: Primary navigation */}
@@ -437,7 +450,7 @@ export function App() {
       {/* Quiet Footer */}
       <footer className="border-t border-slate-200 bg-white px-4 sm:px-6 py-4 text-xs text-slate-500">
         <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
-          <span>VoltLab 3D — {lang === 'uz' ? 'Universitet elektronika virtual laboratoriyasi' : 'University Electronics Virtual Laboratory'}</span>
+          <span>RL-Lab — {lang === 'uz' ? 'Universitet elektronika virtual laboratoriyasi' : 'University Electronics Virtual Laboratory'}</span>
           <span className="font-mono">{lang === 'uz' ? 'Izolyatsiyalangan past kuchlanish (≤ 24 V RMS)' : 'Isolated low-voltage simulation (≤ 24 V RMS)'}</span>
         </div>
       </footer>

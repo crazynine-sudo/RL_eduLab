@@ -115,7 +115,7 @@ export const UI_TEXT: Record<Language, {
   };
 }> = {
   uz: {
-    brand: 'VoltLab 3D',
+    brand: 'RL-Lab',
     nav: {
       home: 'Bosh sahifa',
       labs: 'Laboratoriyalar',
@@ -235,14 +235,14 @@ export const UI_TEXT: Record<Language, {
     },
     about: {
       title: 'Loyiha va fizik modellar haqida',
-      subtitle: 'VoltLab 3D muhandislik talabalari uchun yarimo‘tkazgich asboblari va analog sxemalarni xavfsiz, interaktiv o‘rganish muhitidir.',
+      subtitle: 'RL-Lab muhandislik talabalari uchun yarimo‘tkazgich asboblari va analog sxemalarni xavfsiz, interaktiv o‘rganish muhitidir.',
       modelsHeading: 'Qo‘llanilgan matematik modellar',
       limitationsHeading: 'Model soddalashtirishlari va cheklovlar',
       safetyHeading: 'Elektr xavfsizligi siyosati',
     },
   },
   en: {
-    brand: 'VoltLab 3D',
+    brand: 'RL-Lab',
     nav: {
       home: 'Home',
       labs: 'Labs',
@@ -362,7 +362,7 @@ export const UI_TEXT: Record<Language, {
     },
     about: {
       title: 'About & Model Documentation',
-      subtitle: 'VoltLab 3D provides a safe, interactive environment for university electronics courses covering semiconductor physics and analog circuits.',
+      subtitle: 'RL-Lab provides a safe, interactive environment for university electronics courses covering semiconductor physics and analog circuits.',
       modelsHeading: 'Implemented Mathematical Models',
       limitationsHeading: 'Model Simplifications & Limitations',
       safetyHeading: 'Electrical Safety Policy',

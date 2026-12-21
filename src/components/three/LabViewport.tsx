@@ -500,9 +500,16 @@ export const LabViewport: React.FC<LabViewportProps> = ({
       }
     };
 
+    // A cancelled pointer (touch interrupted, window blur) must not leave orbit controls disabled.
+    const onPointerCancel = () => {
+      draggingCompId = null;
+      controls.enabled = true;
+    };
+
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
 
     // WebGL context loss guard
     const onLost = (ev: Event) => {
@@ -589,9 +596,27 @@ export const LabViewport: React.FC<LabViewportProps> = ({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
       renderer.domElement.removeEventListener('webglcontextlost', onLost);
       controls.dispose();
+      // Free GPU memory: parts, wires and the static scene (browsers cap live WebGL contexts at ~16).
+      disposeGroup(partsGroup);
+      disposeGroup(wiresGroup);
+      scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.geometry?.dispose();
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mats.forEach((m) => {
+            const mm = m as THREE.MeshStandardMaterial;
+            mm?.map?.dispose();
+            mm?.dispose?.();
+          });
+        }
+      });
+      (scene.environment as THREE.Texture | null)?.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }

@@ -6,6 +6,15 @@ import {
 } from '../types/lab';
 
 const STORAGE_KEYS = {
+  LANG: 'rllab_lang',
+  MEASUREMENTS: 'rllab_measurements',
+  REPORTS: 'rllab_reports',
+  QUIZ_SCORES: 'rllab_quiz_scores',
+  COMPLETED_STEPS: 'rllab_completed_steps',
+};
+
+// Keys used before the app was renamed to RL-Lab; read as a fallback so saved work is not lost.
+const LEGACY_KEYS: Record<keyof typeof STORAGE_KEYS, string> = {
   LANG: 'voltlab3d_lang',
   MEASUREMENTS: 'voltlab3d_measurements',
   REPORTS: 'voltlab3d_reports',
@@ -13,96 +22,114 @@ const STORAGE_KEYS = {
   COMPLETED_STEPS: 'voltlab3d_completed_steps',
 };
 
+function readRaw(key: keyof typeof STORAGE_KEYS): string | null {
+  return localStorage.getItem(STORAGE_KEYS[key]) ?? localStorage.getItem(LEGACY_KEYS[key]);
+}
+
+function writeRaw(key: keyof typeof STORAGE_KEYS, value: string): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS[key], value);
+  } catch {
+    // ignore storage errors (private mode, quota)
+  }
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
 export function loadLanguage(): Language {
   try {
-    const val = localStorage.getItem(STORAGE_KEYS.LANG);
-    return val === 'en' ? 'en' : 'uz';
+    return readRaw('LANG') === 'en' ? 'en' : 'uz';
   } catch {
     return 'uz';
   }
 }
 
 export function saveLanguage(lang: Language): void {
-  try {
-    localStorage.setItem(STORAGE_KEYS.LANG, lang);
-  } catch {
-    // ignore storage errors
-  }
+  writeRaw('LANG', lang);
 }
 
 export function loadMeasurements(): MeasurementRecord[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.MEASUREMENTS);
-    return raw ? (JSON.parse(raw) as MeasurementRecord[]) : [];
+    const raw = readRaw('MEASUREMENTS');
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? (parsed as MeasurementRecord[]) : [];
   } catch {
     return [];
   }
 }
 
 export function saveMeasurements(items: MeasurementRecord[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEYS.MEASUREMENTS, JSON.stringify(items));
-  } catch {
-    // ignore
-  }
+  writeRaw('MEASUREMENTS', JSON.stringify(items));
 }
 
 export function loadReports(): SavedLabReport[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.REPORTS);
-    return raw ? (JSON.parse(raw) as SavedLabReport[]) : [];
+    const raw = readRaw('REPORTS');
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? (parsed as SavedLabReport[]) : [];
   } catch {
     return [];
   }
 }
 
 export function saveReports(items: SavedLabReport[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(items));
-  } catch {
-    // ignore
-  }
+  writeRaw('REPORTS', JSON.stringify(items));
 }
 
 export function loadQuizScores(): Record<string, number> {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.QUIZ_SCORES);
-    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    const raw = readRaw('QUIZ_SCORES');
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    return isPlainObject(parsed) ? (parsed as Record<string, number>) : {};
   } catch {
     return {};
   }
 }
 
 export function saveQuizScores(scores: Record<string, number>): void {
-  try {
-    localStorage.setItem(STORAGE_KEYS.QUIZ_SCORES, JSON.stringify(scores));
-  } catch {
-    // ignore
-  }
+  writeRaw('QUIZ_SCORES', JSON.stringify(scores));
 }
 
 export function loadCompletedSteps(): Record<LabId, number[]> {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.COMPLETED_STEPS);
-    if (raw) return JSON.parse(raw) as Record<LabId, number[]>;
-  } catch {
-    // ignore
-  }
-  return {
+  const result: Record<LabId, number[]> = {
     diodes: [],
     transistors: [],
     rectifiers: [],
     triac: [],
     oscillators: [],
   };
+  try {
+    const raw = readRaw('COMPLETED_STEPS');
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (isPlainObject(parsed)) {
+      // Merge so a partial/older object never leaves a lab undefined.
+      (Object.keys(result) as LabId[]).forEach((id) => {
+        const v = parsed[id];
+        if (Array.isArray(v)) result[id] = v.filter((n): n is number => typeof n === 'number');
+      });
+    }
+  } catch {
+    // ignore corrupt storage
+  }
+  return result;
 }
 
 export function saveCompletedSteps(steps: Record<LabId, number[]>): void {
-  try {
-    localStorage.setItem(STORAGE_KEYS.COMPLETED_STEPS, JSON.stringify(steps));
-  } catch {
-    // ignore
-  }
+  writeRaw('COMPLETED_STEPS', JSON.stringify(steps));
+}
+
+function triggerDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  // Revoking immediately can cancel the download in some browsers (Safari/Firefox).
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 function escapeCsvCell(v: string | number): string {
@@ -111,7 +138,7 @@ function escapeCsvCell(v: string | number): string {
   return s;
 }
 
-export function downloadCsv(records: MeasurementRecord[], filename = 'voltlab3d_measurements.csv'): void {
+export function downloadCsv(records: MeasurementRecord[], filename = 'rl-lab_measurements.csv'): void {
   const headers = [
     'Timestamp',
     'Lab',
@@ -143,15 +170,9 @@ export function downloadCsv(records: MeasurementRecord[], filename = 'voltlab3d_
       .join(',')
   );
   const csv = [headers.join(','), ...rows].join('\r\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  // BOM so Excel opens UTF-8 (Uzbek letters, Ω, µ) correctly.
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  triggerDownload(blob, filename);
 }
 
 function escapeHtml(s: string): string {
@@ -182,7 +203,7 @@ export function downloadHtmlReport(report: SavedLabReport, lang: Language, labTi
 <html lang="${lang}">
 <head>
 <meta charset="utf-8" />
-<title>VoltLab 3D — ${escapeHtml(labTitle)}</title>
+<title>RL-Lab — ${escapeHtml(labTitle)}</title>
 <style>
   body { font-family: system-ui, -apple-system, sans-serif; color:#0f172a; max-width:900px; margin:40px auto; padding:0 24px; line-height:1.55; }
   h1 { font-size:24px; margin-bottom:4px; }
@@ -198,7 +219,7 @@ export function downloadHtmlReport(report: SavedLabReport, lang: Language, labTi
 </head>
 <body>
   <button class="print-btn" onclick="window.print()">${lang === 'uz' ? 'Chop etish / PDF saqlash' : 'Print / Save as PDF'}</button>
-  <h1>VoltLab 3D — ${escapeHtml(labTitle)}</h1>
+  <h1>RL-Lab — ${escapeHtml(labTitle)}</h1>
   <div class="meta">
     ${lang === 'uz' ? 'Talaba' : 'Student'}: <strong>${escapeHtml(report.studentName || '—')}</strong> &middot;
     ${lang === 'uz' ? 'Guruh' : 'Group'}: <strong>${escapeHtml(report.groupName || '—')}</strong> &middot;
@@ -232,12 +253,8 @@ export function downloadHtmlReport(report: SavedLabReport, lang: Language, labTi
 </html>`;
 
   const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `VoltLab3D_${report.labId}_${new Date(report.createdAt).toISOString().slice(0, 10)}.html`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  triggerDownload(
+    blob,
+    `RL-Lab_${report.labId}_${new Date(report.createdAt).toISOString().slice(0, 10)}.html`
+  );
 }

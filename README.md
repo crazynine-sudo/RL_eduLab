@@ -1,20 +1,47 @@
 <div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
+  <img src="public/logo-wordmark.svg" alt="RL-Lab" height="64" />
+
+  <p><strong>3D virtual electronics laboratory · 3D virtual elektronika laboratoriyasi</strong></p>
 </div>
 
-# Run and deploy your AI Studio app
+RL-Lab is an interactive, university-level virtual electronics lab that runs entirely in the browser
+(UZ / EN interface). It combines a 3D breadboard workbench with physics-based device models.
 
-This contains everything you need to run your app locally.
+**Laboratories:** diodes · BJT/FET transistors (with thermal drift) · rectifiers · TRIAC phase control · oscillators.
 
-View your app in AI Studio: https://ai.studio/apps/12ca8e84-d93e-48db-9170-cd78493dc97d
+**Features:** 3D workbench with wiring, live oscilloscope and multimeter, synchronized schematics,
+formula library, problem solver, quizzes, and CSV / HTML report export. All data is stored locally in the browser.
 
-## Run Locally
+## Tech stack
 
-**Prerequisites:**  Node.js
+React 19 · TypeScript · Vite · Tailwind CSS 4 · three.js · KaTeX
 
+## Run locally
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+```bash
+bun install      # or: npm install
+bun run dev      # http://localhost:3000
+```
+
+| Script | Purpose |
+| --- | --- |
+| `dev` | Start the dev server |
+| `build` | Production build into `dist/` |
+| `preview` | Preview the production build |
+| `lint` | Type-check with `tsc --noEmit` |
+
+## Deploy to Vercel
+
+The repository is preconfigured (`vercel.json`): framework **Vite**, build command `npm run build`, output `dist`.
+
+1. Go to [vercel.com/new](https://vercel.com/new) and import this GitHub repository.
+2. Leave the defaults (no environment variables are required) and click **Deploy**.
+
+Or from the terminal: `npx vercel --prod`.
+
+Optional: on a custom domain set `SITE_URL=https://your-domain.com` so the social-preview image URL is absolute.
+
+## Brand assets
+
+`public/logo.svg` (mark), `public/logo-wordmark.svg` (mark + name), `public/favicon.svg`,
+`public/og-image.png` (1200×630), `public/icon-192.png`, `public/icon-512.png`, `public/apple-touch-icon.png`.

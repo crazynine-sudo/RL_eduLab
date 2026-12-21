@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Download, FileText, Trash2 } from 'lucide-react';
 import {
   LabId,
@@ -42,6 +42,11 @@ export const ReportsTasksPage: React.FC<ReportsTasksPageProps> = ({
   const [observations, setObservations] = useState('');
   const [conclusions, setConclusions] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+  const statusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (statusTimer.current) clearTimeout(statusTimer.current); }, []);
+
+  // A report belongs to one lab, so it only carries that lab's measurements.
+  const labMeasurements = measurements.filter((m) => m.labId === activeLabId);
 
   const handleSave = () => {
     const rep: SavedLabReport = {
@@ -53,11 +58,12 @@ export const ReportsTasksPage: React.FC<ReportsTasksPageProps> = ({
       observations,
       conclusions,
       parameters: { ...params },
-      measurements: [...measurements],
+      measurements: [...labMeasurements],
     };
     onSaveReport(rep);
     setStatusMsg(lang === 'uz' ? 'Hisobot brauzer xotirasiga saqlandi.' : 'Lab report saved locally.');
-    setTimeout(() => setStatusMsg(''), 3000);
+    if (statusTimer.current) clearTimeout(statusTimer.current);
+    statusTimer.current = setTimeout(() => setStatusMsg(''), 3000);
   };
 
   return (
@@ -113,7 +119,7 @@ export const ReportsTasksPage: React.FC<ReportsTasksPageProps> = ({
               : `Compose Lab Report (${LABS_CONTENT[activeLabId].shortTitle[lang]})`}
           </h2>
           <span className="text-xs font-mono text-slate-500">
-            {measurements.length} {lang === 'uz' ? 'ta o‘lchov' : 'recorded rows'}
+            {labMeasurements.length} {lang === 'uz' ? 'ta o‘lchov' : 'recorded rows'}
           </span>
         </div>
 

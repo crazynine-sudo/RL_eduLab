@@ -1,6 +1,5 @@
 {
-  "name": "VoltLab 3D — Electronics Virtual Laboratory",
+  "name": "RL-Lab — 3D Virtual Electronics Laboratory",
   "description": "Interactive university-level 3D virtual electronics laboratory with realistic breadboard workbench, live oscilloscope and multimeter, five bilingual (UZ/EN) physics-driven laboratories, schematics, formula library, problem solver, quizzes, and report export.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "requestFramePermissions": []
 }

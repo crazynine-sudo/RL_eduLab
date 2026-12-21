@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import {
   AlertTriangle,
   Cable,
@@ -31,7 +31,12 @@ import {
 } from '../types/lab';
 import { LAB_ORDER, LABS_CONTENT } from '../data/labsContent';
 import { UI_TEXT } from '../i18n/translations';
-import { CameraPreset, InteractionMode, LabViewport } from './three/LabViewport';
+import type { CameraPreset, InteractionMode } from './three/LabViewport';
+
+// three.js is ~1 MB: load it only when the 3D bench is actually opened.
+const LabViewport = lazy(() =>
+  import('./three/LabViewport').then((m) => ({ default: m.LabViewport }))
+);
 import { SchematicView } from './SchematicView';
 import { InstrumentsPanel } from './InstrumentsPanel';
 import { LiveCharts } from './LiveCharts';
@@ -618,6 +623,13 @@ export const WorkbenchPage: React.FC<WorkbenchPageProps> = ({
           <div className={`grid gap-3 flex-1 min-h-[400px] ${stageView === 'split' ? 'grid-cols-1 xl:grid-cols-2' : 'grid-cols-1'}`}>
             {stageView !== 'schematic' && (
               <div className="h-[420px] xl:h-[460px] rounded-xl border border-slate-200 overflow-hidden bg-[#e6ecf2]">
+                <Suspense
+                  fallback={
+                    <div className="w-full h-full flex items-center justify-center text-sm text-slate-500">
+                      {lang === 'uz' ? '3D stol yuklanmoqda…' : 'Loading 3D bench…'}
+                    </div>
+                  }
+                >
                 <LabViewport
                   components={components}
                   wires={wires}
@@ -635,6 +647,7 @@ export const WorkbenchPage: React.FC<WorkbenchPageProps> = ({
                   onWireClick={handleWireClick}
                   onMoveComp={onMoveComp}
                 />
+                </Suspense>
               </div>
             )}
             {stageView !== '3d' && (
@@ -757,7 +770,7 @@ export const WorkbenchPage: React.FC<WorkbenchPageProps> = ({
                   {lang === 'uz' ? 'Yozib olingan o‘lchovlar jadvali' : 'Recorded Measurement Log'}
                 </h4>
                 <button
-                  onClick={() => downloadCsv(labMeasurements, `voltlab3d_${labId}.csv`)}
+                  onClick={() => downloadCsv(labMeasurements, `rl-lab_${labId}.csv`)}
                   disabled={!labMeasurements.length}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 disabled:opacity-40"
                 >
